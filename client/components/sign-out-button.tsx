@@ -28,7 +28,7 @@ export function SignOutButton({ role }: { role: "customer" | "merchant" }) {
 
   return (
     <button type="button" onClick={signOut} disabled={busy} aria-label="Sign out"
-      className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/80 px-3 text-sm font-medium hover:bg-[var(--baby-pink)] disabled:opacity-60">
+      className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-white/80 px-3 text-sm font-medium hover:bg-[var(--baby-pink)] disabled:opacity-60">
       <SignOut aria-hidden="true" size={18} /> {busy ? "Signing out…" : "Sign out"}
     </button>
   )

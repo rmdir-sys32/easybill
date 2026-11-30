@@ -1,10 +1,14 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: (process.env.EASYBILL_DEV_ORIGINS || "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  allowedDevOrigins: [
+    "client.pi4labs.xyz",
+    "*.pi4labs.xyz",
+    ...(process.env.EASYBILL_DEV_ORIGINS || "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  ],
   images: {
     remotePatterns: [
       {

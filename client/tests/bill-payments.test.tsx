@@ -100,6 +100,8 @@ describe("final bills and payment confirmation UI", () => {
 
     expect(await screen.findByRole("heading", { name: "Ready for payment" })).toBeInTheDocument()
     expect(screen.getByRole("article")).toHaveTextContent("Corner Shop · 9876501234")
+    const billHeader = screen.getByRole("heading", { name: "Ready for payment" }).parentElement
+    expect(billHeader?.textContent).not.toMatch(/₹/)
     const detailsSummary = screen.getByText("Finalized bill details")
     expect(detailsSummary.closest("details")).toHaveAttribute("open")
     expect(screen.getByRole("img", { name: "Fresh Rice" })).toBeInTheDocument()
@@ -111,8 +113,12 @@ describe("final bills and payment confirmation UI", () => {
     expect(billDetails?.textContent).toContain("2")
     expect(billDetails?.textContent).toContain("₹50.00")
     expect(billDetails?.textContent).toContain("₹100.00")
-    expect(billDetails?.textContent).toContain("Discount: −₹20.00")
-    expect(billDetails?.textContent).toContain("Grand total₹80.00")
+    const financialSummary = screen.getByLabelText("Bill summary")
+    expect(screen.getByRole("img", { name: "Fresh Rice" }).compareDocumentPosition(financialSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(financialSummary.textContent).toContain("Subtotal₹100.00")
+    expect(financialSummary.textContent).toContain("Discount−₹20.00")
+    expect(financialSummary.textContent).not.toContain("Additional charges")
+    expect(financialSummary.textContent).toContain("Grand total₹80.00")
     expect(billDetails?.textContent).toContain("Asha Rao · 9876543210")
     const payLink = screen.getByRole("link", { name: /open upi app/i })
     expect(payLink).toHaveAttribute("href", expect.stringContaining("upi://pay?"))
@@ -159,7 +165,7 @@ describe("final bills and payment confirmation UI", () => {
     await user.click(screen.getByRole("button", { name: "Confirm payment received" }))
     expect(await screen.findByRole("heading", { name: "Payment confirmed" })).toBeInTheDocument()
     expect(screen.getByRole("article")).toHaveTextContent("Bill #bill-test-42")
-    expect(screen.queryByText("View finalized bill")).not.toBeInTheDocument()
+    expect(screen.queryByText("Finalized bill details")).not.toBeInTheDocument()
     expect(screen.getByText("Cash received")).toBeInTheDocument()
     expect(screen.getByText(/Payment was recorded by the merchant/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Confirm payment received" })).not.toBeInTheDocument()
@@ -179,6 +185,7 @@ describe("final bills and payment confirmation UI", () => {
     const pending = screen.getByText("Waiting for payment provider confirmation.")
     const billSummary = screen.getByText("Finalized bill details")
     expect(pending.compareDocumentPosition(billSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Payment processing" }).parentElement?.textContent).not.toMatch(/₹/)
     expect(billSummary.closest("details")).toHaveAttribute("open")
     expect(screen.getByText("Fresh Rice")).toBeInTheDocument()
     expect(screen.getByText("2", { selector: "span" })).toBeInTheDocument()
@@ -206,6 +213,18 @@ describe("final bills and payment confirmation UI", () => {
     expect(screen.getByRole("article")).toHaveTextContent("₹80.00")
     expect(screen.queryByText("Waiting for payment provider confirmation.")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /confirm payment received/i })).not.toBeInTheDocument()
+  })
+
+  it("shows additional charges as a separate financial row", async () => {
+    serverBills = [{ ...structuredClone(sampleBill), total: 8500 }]
+    render(<BillPayments role="customer" />)
+
+    expect(await screen.findByRole("heading", { name: "Ready for payment" })).toBeInTheDocument()
+    const summary = screen.getByLabelText("Bill summary")
+    expect(summary.textContent).toContain("Subtotal₹100.00")
+    expect(summary.textContent).toContain("Discount−₹20.00")
+    expect(summary.textContent).toContain("Additional charges₹5.00")
+    expect(summary.textContent).toContain("Grand total₹85.00")
   })
 
   it("does not expose internal IDs in the customer receipt confirmation", async () => {

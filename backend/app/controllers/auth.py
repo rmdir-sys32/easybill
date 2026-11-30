@@ -65,19 +65,21 @@ def current_user(role: Literal["customer", "merchant"]):
 
 
 def _register(role: str, name: str, email: str, password: str, shop_name: str | None,
-              response: Response, db: Session, phone: str = "", upi_id: str = "") -> UserView:
-    user = User(phone=phone.strip(), role=role, name=name.strip(), email=email.lower(), password_hash=password_hash.hash(password))
+              response: Response, db: Session, phone: str = "", upi_id: str = "",
+              shop_upi_id: str = "") -> UserView:
+    user = User(phone=phone.strip(), upi_id=upi_id, role=role, name=name.strip(),
+                email=email.lower(), password_hash=password_hash.hash(password))
     db.add(user)
     try:
         db.flush()
         if shop_name:
-            db.add(Shop(owner_id=user.id, name=shop_name.strip(), upi_id=upi_id))
+            db.add(Shop(owner_id=user.id, name=shop_name.strip(), upi_id=shop_upi_id))
         _new_session(user, response, db)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists") from exc
-    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone)
+    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone, upi_id=user.upi_id)
 
 
 def _sign_in(role: str, credentials: Credentials, response: Response, db: Session) -> UserView:
@@ -86,7 +88,7 @@ def _sign_in(role: str, credentials: Credentials, response: Response, db: Sessio
         raise HTTPException(status_code=401, detail="Email or password is incorrect")
     _new_session(user, response, db)
     db.commit()
-    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone)
+    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone, upi_id=user.upi_id)
 
 
 @router.get("/csrf")
@@ -101,7 +103,8 @@ def csrf_token(response: Response) -> dict[str, str]:
 def customer_signup(payload: CustomerSignup, request: Request, response: Response,
                     db: Session = Depends(get_db)) -> UserView:
     _csrf_check(request)
-    return _register("customer", payload.name, str(payload.email), payload.password, None, response, db, payload.phone)
+    return _register("customer", payload.name, str(payload.email), payload.password, None,
+                     response, db, phone=payload.phone, upi_id=payload.upi_id)
 
 
 @router.post("/signup", response_model=UserView, status_code=201)
@@ -109,7 +112,7 @@ def merchant_signup(payload: MerchantSignup, request: Request, response: Respons
                     db: Session = Depends(get_db)) -> UserView:
     _csrf_check(request)
     return _register("merchant", payload.name, str(payload.email), payload.password,
-                     payload.shop_name, response, db, phone=payload.phone, upi_id=payload.upi_id)
+                     payload.shop_name, response, db, phone=payload.phone, shop_upi_id=payload.upi_id)
 
 
 @router.post("/customer/signin", response_model=UserView)
@@ -153,9 +156,9 @@ def merchant_signout(request: Request, response: Response, db: Session = Depends
 
 @router.get("/customer/me", response_model=UserView)
 def customer_me(user: User = Depends(current_user("customer"))) -> UserView:
-    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone)
+    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone, upi_id=user.upi_id)
 
 
 @router.get("/me", response_model=UserView)
 def merchant_me(user: User = Depends(current_user("merchant"))) -> UserView:
-    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone)
+    return UserView(id=user.id, role=user.role, name=user.name, email=user.email, phone=user.phone, upi_id=user.upi_id)

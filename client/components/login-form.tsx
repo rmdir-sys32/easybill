@@ -52,7 +52,7 @@ export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         body: JSON.stringify(mode === "login"
           ? { email, password }
-          : { email, password, name, phone, ...(role === "merchant" ? { shop_name: shopName, upi_id: upiId.trim() } : {}) }),
+          : { email, password, name, phone, upi_id: upiId.trim(), ...(role === "merchant" ? { shop_name: shopName } : {}) }),
       })
       const result = await response.json()
       if (!response.ok) {
@@ -83,6 +83,12 @@ export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
           <Field>
             <FieldLabel htmlFor="phone">Phone number</FieldLabel>
             <Input id="phone" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required minLength={7} maxLength={30} placeholder="Your phone number" className="h-11 rounded-xl bg-white" />
+          </Field>
+        )}
+        {mode === "signup" && role === "customer" && (
+          <Field>
+            <FieldLabel htmlFor="upi-id">UPI ID (optional)</FieldLabel>
+            <Input id="upi-id" value={upiId} onChange={(event) => setUpiId(event.target.value)} maxLength={320} autoCapitalize="none" spellCheck={false} placeholder="yourname@bank" className="h-11 rounded-xl bg-white" />
           </Field>
         )}
         {mode === "signup" && role === "merchant" && (

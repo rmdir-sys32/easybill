@@ -280,8 +280,8 @@ export default function CheckoutPage() {
     <UserCircle aria-hidden="true" className="shrink-0 text-[var(--ink-soft)]" size={34} weight="regular" />
     <div className="min-w-0">
       <p className="text-xs text-[var(--ink-soft)]">Customer</p>
-      <p className="mt-1 break-words text-sm font-semibold">{customerName || "Loading account..."}</p>
-      <p className="mt-1 text-sm text-[var(--ink-soft)]">{customerPhone || "No phone number on this account"}</p>
+      <p className="mt-1 break-words text-xs font-semibold sm:text-sm">{customerName || "Loading account..."}</p>
+      <p className="mt-1 text-xs text-[var(--ink-soft)] sm:text-sm">{customerPhone || "No phone number on this account"}</p>
     </div>
   </section>
 
@@ -303,16 +303,16 @@ export default function CheckoutPage() {
   return (
     <main className="min-h-svh bg-[var(--pistachio)] px-2 py-3 text-[var(--ink)] min-[360px]:px-4 sm:px-6 sm:py-9">
       <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-[28px] bg-[var(--paper)] shadow-[0_18px_55px_rgba(40,52,35,0.14)]">
-        <header className="flex items-center justify-between px-3 min-[360px]:px-5 pb-4 pt-6 sm:px-8 sm:pt-8">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.03em]">EasyBill</h1>
-            <p className="mt-1 text-sm text-[var(--ink-soft)]">
+        <header className="flex items-center justify-between gap-2 px-3 pb-4 pt-6 min-[360px]:px-5 sm:px-8 sm:pt-8">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-semibold tracking-[-0.03em] min-[400px]:text-xl sm:text-2xl">EasyBill</h1>
+            <p className="mt-1 text-[11px] text-[var(--ink-soft)] min-[400px]:text-xs sm:text-sm">
               Review your cart before billing
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <SignOutButton role="customer" />
-            <div className="flex size-11 items-center justify-center rounded-full bg-[var(--baby-pink)]">
+            <div className="hidden size-11 items-center justify-center rounded-full bg-[var(--baby-pink)] min-[420px]:flex">
               <ShoppingBagOpen aria-hidden="true" size={22} weight="bold" />
             </div>
           </div>
@@ -333,8 +333,8 @@ export default function CheckoutPage() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => event.key === "Enter" && addItem()}
-                placeholder="Add milk, rice, or bread"
-                className="h-12 w-full rounded-2xl bg-white py-3 pl-11 pr-4 text-sm outline-none ring-1 ring-black/5 transition focus:ring-2 focus:ring-[var(--ink)]"
+                placeholder="Search items"
+                className="h-12 w-full rounded-2xl bg-white py-3 pl-11 pr-4 text-xs min-[400px]:text-sm outline-none ring-1 ring-black/5 transition focus:ring-2 focus:ring-[var(--ink)]"
               />
             </label>
             <button
@@ -367,10 +367,10 @@ export default function CheckoutPage() {
         <section className="bg-white px-3 min-[360px]:px-5 py-6 sm:px-8" aria-labelledby="cart-title">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
-              <h2 id="cart-title" className="text-lg font-semibold tracking-[-0.02em]">
+              <h2 id="cart-title" className="text-base font-semibold tracking-[-0.02em] sm:text-lg">
                 Your cart
               </h2>
-              <p className="text-sm text-[var(--ink-soft)]">
+              <p className="text-xs text-[var(--ink-soft)] sm:text-sm">
                 {items.length} {items.length === 1 ? "item" : "items"}
               </p>
             </div>
@@ -437,8 +437,8 @@ export default function CheckoutPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-semibold leading-snug">{item.name}</h3>
-                      <p className="mt-1 text-sm text-[var(--ink-soft)]">{item.detail}</p>
+                      <h3 className="text-sm font-semibold leading-snug sm:text-base">{item.name}</h3>
+                      <p className="mt-1 text-xs text-[var(--ink-soft)] sm:text-sm">{item.detail}</p>
                     </div>
                     <button
                       type="button"

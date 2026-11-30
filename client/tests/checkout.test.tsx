@@ -69,6 +69,31 @@ describe("customer checkout", () => {
     expect(customerInfo.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it("keeps the checkout header compact at a 341px viewport", async () => {
+    const originalWidth = window.innerWidth
+    window.innerWidth = 341
+    try {
+      render(<CheckoutPage />)
+      await screen.findByRole("textbox", { name: /search the demo catalogue/i })
+
+      const title = screen.getByRole("heading", { name: "EasyBill" })
+      const header = title.closest("header")
+      expect(header).toHaveClass("flex", "items-center", "justify-between", "gap-2")
+      expect(header).not.toHaveClass("flex-wrap")
+
+      const signOut = screen.getByRole("button", { name: "Sign out" })
+      expect(signOut).toHaveClass("inline-flex")
+      expect(signOut.parentElement).toHaveClass("shrink-0")
+
+      const bagBadge = header?.querySelector('div[class*="min-[420px]:flex"]')
+      expect(bagBadge).toHaveClass("hidden", "min-[420px]:flex")
+      const subtitle = header?.querySelector("p")
+      expect(subtitle).toHaveClass("text-xs", "min-[400px]:text-sm")
+    } finally {
+      window.innerWidth = originalWidth
+    }
+  })
+
   it("adds a product, changes quantity, and removes it", async () => {
     const user = userEvent.setup()
     render(<CheckoutPage />)

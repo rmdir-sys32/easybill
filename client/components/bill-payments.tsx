@@ -95,14 +95,17 @@ function BillCard({ initialBill, role, refresh }: { initialBill: Bill; role: "me
     </> : <>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="font-semibold">{role === "merchant" && bill.paymentMethod === "upi" ? "Payment processing" : "Ready for payment"}</h3><p className="mt-1 break-all text-xs text-[var(--ink-soft)]">Bill #{bill.id}</p><p className="mt-1 text-xs text-[var(--ink-soft)]">{role === "customer" ? `${bill.shopName} · ${bill.shopPhone || "Phone unavailable"}` : bill.customerName}</p></div>
-      <strong className="text-xl tabular-nums">{billMoney(bill.total)}</strong>
     </div>
     {role === "merchant" && bill.paymentMethod === "upi" && <p className="mt-2 text-sm text-[var(--ink-soft)]" role="status">Waiting for payment provider confirmation.</p>}
     <details open className="mt-3 text-sm">
       <summary className="cursor-pointer text-[var(--ink-soft)]">Finalized bill details</summary>
       <div className="mt-2"><BillItems items={bill.items} /></div>
-      {bill.discount > 0 && <p className="mt-3 text-right text-sm">Discount: −{billMoney(bill.discount)}</p>}
-      <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-3"><span className="font-semibold">Grand total</span><strong className="text-lg tabular-nums">{billMoney(bill.total)}</strong></div>
+      <div className="mt-4 space-y-2 border-t border-black/5 pt-3" aria-label="Bill summary">
+        <div className="flex justify-between gap-4 text-sm"><span className="text-[var(--ink-soft)]">Subtotal</span><span className="tabular-nums">{billMoney(bill.subtotal)}</span></div>
+        {bill.discount > 0 && <div className="flex justify-between gap-4 text-sm"><span className="text-[var(--ink-soft)]">Discount</span><span className="tabular-nums">−{billMoney(bill.discount)}</span></div>}
+        {bill.total - bill.subtotal + bill.discount > 0 && <div className="flex justify-between gap-4 text-sm"><span className="text-[var(--ink-soft)]">Additional charges</span><span className="tabular-nums">{billMoney(bill.total - bill.subtotal + bill.discount)}</span></div>}
+        <div className="flex items-center justify-between gap-4 border-t border-black/5 pt-3"><span className="font-semibold">Grand total</span><strong className="text-lg tabular-nums">{billMoney(bill.total)}</strong></div>
+      </div>
       <p className="mt-2 break-words text-xs text-[var(--ink-soft)]">{bill.customerName}{bill.customerPhone ? ` · ${bill.customerPhone}` : ""}</p>
     </details>
       {role === "customer" && <fieldset className="mt-4">

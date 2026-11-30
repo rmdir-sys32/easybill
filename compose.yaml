@@ -6,9 +6,9 @@ services:
       POSTGRES_USER: easybill
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-easybill-dev-password}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
-      - easybill-postgres:/var/lib/postgresql/data
+      - easybill-postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U easybill -d easybill"]
       interval: 5s

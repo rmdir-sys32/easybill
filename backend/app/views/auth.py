@@ -8,18 +8,23 @@ class Credentials(BaseModel):
     password: str = Field(min_length=12, max_length=128)
 
 
-class CustomerSignup(Credentials):
+class SignupDetails(Credentials):
     name: str = Field(min_length=1, max_length=100)
     phone: str = Field(min_length=7, max_length=30, pattern=r"^\+?[0-9 ()-]{7,30}$")
 
 
-class MerchantSignup(CustomerSignup):
+class CustomerSignup(SignupDetails):
+    upi_id: UpiId = ""
+
+
+class MerchantSignup(SignupDetails):
     shop_name: str = Field(min_length=1, max_length=120)
     upi_id: UpiId = ""
 
 
 class UserView(BaseModel):
     phone: str = ""
+    upi_id: str = ""
     id: int
     role: str
     name: str

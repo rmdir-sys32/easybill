@@ -12,6 +12,7 @@ load_dotenv()
 
 DEMO_MERCHANT_PHONE = "+1 202-555-0142"
 DEMO_CUSTOMER_PHONE = "+1 202-555-0143"
+DEMO_CUSTOMER_UPI = "9519493113@upi"
 DEMO_MERCHANT_UPI = "easybill-demo@easybill.invalid"
 
 SAMPLE_PRODUCTS = [
@@ -32,10 +33,13 @@ def seed() -> None:
         if customer is None:
             customer = User(role="customer", name="EasyBill Demo Customer", email="customer@easybill.demo",
                             phone=DEMO_CUSTOMER_PHONE,
+                            upi_id=DEMO_CUSTOMER_UPI,
                             password_hash=password_hash.hash("EasyBill123!"))
             db.add(customer)
         elif not customer.phone:
             customer.phone = DEMO_CUSTOMER_PHONE
+        if not customer.upi_id:
+            customer.upi_id = DEMO_CUSTOMER_UPI
 
         merchant = db.scalar(select(User).where(User.email == "merchant@easybill.demo"))
         if merchant is None:
