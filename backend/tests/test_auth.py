@@ -11,7 +11,7 @@ def post_with_csrf(client, csrf, path, payload=None):
 
 
 def test_csrf_is_required_for_signup(client, csrf, session_factory):
-    payload = {"name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!"}
+    payload = {"name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!", "phone": "9876543210"}
     assert client.post("/auth/customer/signup", json=payload).status_code == 403
     assert post_with_csrf(client, "wrong", "/auth/customer/signup", payload).status_code == 403
     with session_factory() as db:
@@ -75,6 +75,7 @@ def test_merchant_signup_creates_shop_and_customer_routes_reject_merchant(client
 def test_role_specific_signin_and_products_authorization(client, csrf, session_factory):
     signup = post_with_csrf(client, csrf, "/auth/signup", {
         "name": "Asha", "shop_name": "Asha Stores", "email": "asha@example.com",
+        "phone": "9876543210",
         "password": "LongEnough123!",
     })
     assert signup.status_code == 201
@@ -95,14 +96,14 @@ def test_role_specific_signin_and_products_authorization(client, csrf, session_f
 
 def test_customer_cannot_access_merchant_products(client, csrf):
     signup = post_with_csrf(client, csrf, "/auth/customer/signup", {
-        "name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!",
+        "name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!", "phone": "9876543210",
     })
     assert signup.status_code == 201
     assert client.get("/products").status_code == 401
 
 
 def test_duplicate_email_rejected_and_signout_revokes_session(client, csrf):
-    payload = {"name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!"}
+    payload = {"name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!", "phone": "9876543210"}
     assert post_with_csrf(client, csrf, "/auth/customer/signup", payload).status_code == 201
     assert post_with_csrf(client, csrf, "/auth/customer/signup", payload).status_code == 409
     assert post_with_csrf(client, csrf, "/auth/customer/signout").status_code == 200
@@ -111,7 +112,7 @@ def test_duplicate_email_rejected_and_signout_revokes_session(client, csrf):
 
 def test_expired_session_is_rejected(client, csrf, session_factory):
     signup = post_with_csrf(client, csrf, "/auth/customer/signup", {
-        "name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!",
+        "name": "Ravi", "email": "ravi@example.com", "password": "LongEnough123!", "phone": "9876543210",
     })
     token = signup.cookies["easybill_customer_session"]
     with session_factory() as db:

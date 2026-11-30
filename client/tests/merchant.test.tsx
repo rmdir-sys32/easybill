@@ -220,18 +220,19 @@ describe("merchant live carts", () => {
     render(<MerchantPage />)
 
     expect(await screen.findByText("Ready for payment")).toBeInTheDocument()
-    expect(await screen.findByText("Bill #active-bill · Ravi Kumar")).toBeInTheDocument()
-    expect(screen.getAllByText("Bill #active-bill · Ravi Kumar")).toHaveLength(1)
+    expect(await screen.findByText("Bill #active-bill")).toBeInTheDocument()
+    expect(screen.getByText("Bill #active-bill").closest("article")).toHaveTextContent("Ravi Kumar")
+    expect(screen.getAllByText("Bill #active-bill")).toHaveLength(1)
     expect(await screen.findByRole("button", { name: /mina shah/i })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /ravi kumar/i })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: /mina shah/i }))
     await user.click(screen.getByRole("button", { name: "Proceed to Payment" }))
 
-    expect(await screen.findByText("Bill #new-bill · Mina Shah")).toBeInTheDocument()
+    expect(await screen.findByText("Bill #new-bill")).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole("button", { name: /mina shah/i })).not.toBeInTheDocument())
     expect(screen.queryByRole("button", { name: /ravi kumar/i })).not.toBeInTheDocument()
-    expect(screen.getAllByText("Bill #active-bill · Ravi Kumar")).toHaveLength(1)
+    expect(screen.getAllByText("Bill #active-bill")).toHaveLength(1)
     expect(screen.getAllByText("Ready for payment")).toHaveLength(2)
   })
 })

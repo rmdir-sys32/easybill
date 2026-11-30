@@ -6,7 +6,7 @@ from typing import Any
 PASSWORD = "PaymentsTest123!"
 
 
-def signup(client, role: str, email: str, name: str, phone: str = "") -> tuple[int, str]:
+def signup(client, role: str, email: str, name: str, phone: str = "9876543210") -> tuple[int, str]:
     csrf = client.get("/auth/csrf").json()["csrf_token"]
     payload: dict[str, Any] = {"name": name, "email": email, "password": PASSWORD, "phone": phone}
     path = "/auth/customer/signup" if role == "customer" else "/auth/signup"

@@ -1,4 +1,4 @@
-def signup(client, role: str, email: str, name: str | None = None, phone: str | None = None):
+def signup(client, role: str, email: str, name: str | None = None, phone: str | None = "9876543210"):
     csrf = client.get("/auth/csrf").json()["csrf_token"]
     path = "/auth/customer/signup" if role == "customer" else "/auth/signup"
     payload = {"name": name or role.title(), "email": email, "password": "LongEnough123!"}
