@@ -21,30 +21,31 @@ describe("role-aware login and signup", () => {
     window.history.replaceState(null, "", "/login")
   })
 
-  it("defaults to customer without exposing demo credentials in test builds", async () => {
+  it("defaults to customer and prefills demo credentials", async () => {
     render(<LoginPage />)
     expect(screen.getByRole("button", { name: "Customer" })).toHaveAttribute("aria-pressed", "true")
-    expect(await screen.findByLabelText("Email")).toHaveValue("")
-    expect(screen.getByLabelText("Password")).toHaveValue("")
-    expect(screen.queryByText(/Local demo:/)).not.toBeInTheDocument()
+    expect(await screen.findByLabelText("Email")).toHaveValue("customer@easybill.demo")
+    expect(screen.getByLabelText("Password")).toHaveValue("EasyBill123!")
+    expect(screen.getByText(/Demo credentials: customer@easybill\.demo/)).toBeInTheDocument()
   })
 
-  it("selects merchant from the query without pre-filling credentials", async () => {
+  it("selects merchant from the query and prefills merchant credentials", async () => {
     window.history.replaceState(null, "", "/login?role=merchant")
     render(<LoginPage />)
 
     expect(await screen.findByRole("button", { name: "Merchant" })).toHaveAttribute("aria-pressed", "true")
-    expect(await screen.findByLabelText("Email")).toHaveValue("")
+    expect(await screen.findByLabelText("Email")).toHaveValue("merchant@easybill.demo")
+    expect(screen.getByLabelText("Password")).toHaveValue("EasyBill123!")
   })
 
-  it("switches role without exposing development credentials", async () => {
+  it("switches role and updates the demo credentials", async () => {
     const user = userEvent.setup()
     render(<LoginPage />)
 
     await user.click(screen.getByRole("button", { name: "Merchant" }))
-    expect(screen.getByLabelText("Email")).toHaveValue("")
+    expect(screen.getByLabelText("Email")).toHaveValue("merchant@easybill.demo")
     await user.click(screen.getByRole("button", { name: "Customer" }))
-    expect(screen.getByLabelText("Email")).toHaveValue("")
+    expect(screen.getByLabelText("Email")).toHaveValue("customer@easybill.demo")
   })
 
   it("infers merchant role from a protected-route next parameter", async () => {
@@ -52,7 +53,7 @@ describe("role-aware login and signup", () => {
     render(<LoginPage />)
 
     expect(await screen.findByRole("button", { name: "Merchant" })).toHaveAttribute("aria-pressed", "true")
-    expect(await screen.findByLabelText("Email")).toHaveValue("")
+    expect(await screen.findByLabelText("Email")).toHaveValue("merchant@easybill.demo")
   })
 
   it("shows role-specific signup fields and status", async () => {
@@ -86,8 +87,8 @@ describe("role-aware login and signup", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign in" }))
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Email")).toHaveValue("")
-    expect(screen.getByLabelText("Password")).toHaveValue("")
+    expect(screen.getByLabelText("Email")).toHaveValue("customer@easybill.demo")
+    expect(screen.getByLabelText("Password")).toHaveValue("EasyBill123!")
   })
 
   it("submits merchant credentials to merchant auth and routes on success", async () => {
@@ -96,6 +97,8 @@ describe("role-aware login and signup", () => {
     render(<LoginPage />)
 
     await screen.findByLabelText("Email")
+    await user.clear(screen.getByLabelText("Email"))
+    await user.clear(screen.getByLabelText("Password"))
     await user.type(screen.getByLabelText("Email"), "merchant@easybill.demo")
     await user.type(screen.getByLabelText("Password"), "EasyBill123!")
     await user.click(screen.getByRole("button", { name: "Sign in" }))
@@ -110,6 +113,8 @@ describe("role-aware login and signup", () => {
     const user = userEvent.setup()
     render(<LoginPage />)
 
+    await user.clear(screen.getByLabelText("Email"))
+    await user.clear(screen.getByLabelText("Password"))
     await user.type(screen.getByLabelText("Email"), "customer@easybill.demo")
     await user.type(screen.getByLabelText("Password"), "EasyBill123!")
     await user.click(screen.getByRole("button", { name: "Sign in" }))
@@ -163,6 +168,22 @@ describe("role-aware login and signup", () => {
     }))
     await user.click(screen.getByRole("button", { name: "Sign in" }))
     expect(await screen.findByRole("status")).toHaveTextContent("Invalid credentials")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("surfaces FastAPI validation detail messages", async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => ({
+      ok: !String(input).includes("/signin"),
+      json: async () => String(input).includes("/csrf")
+        ? { csrf_token: "test-csrf" }
+        : { detail: [{ type: "value_error", loc: ["body", "email"], msg: "value is not a valid email address" }] },
+    }))
+
+    render(<LoginPage />)
+    await user.click(screen.getByRole("button", { name: "Sign in" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent("value is not a valid email address")
     expect(replace).not.toHaveBeenCalled()
   })
 })

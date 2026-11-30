@@ -23,8 +23,9 @@ SAMPLE_PRODUCTS = [
 
 
 def seed() -> None:
-    if os.getenv("EASYBILL_ENVIRONMENT", "development") != "development":
-        raise RuntimeError("Sample data can only be seeded in development")
+    allow_demo_seed = os.getenv("EASYBILL_SEED_DEMO_ACCOUNTS", "").lower() in {"1", "true", "yes"}
+    if os.getenv("EASYBILL_ENVIRONMENT", "development") != "development" and not allow_demo_seed:
+        raise RuntimeError("Set EASYBILL_SEED_DEMO_ACCOUNTS=true to seed demo accounts outside development")
     if engine is None:
         raise RuntimeError("Set DATABASE_URL in backend/.env before seeding")
 
@@ -66,4 +67,4 @@ def seed() -> None:
 
 if __name__ == "__main__":
     seed()
-    print("Development sample data is ready.")
+    print("EasyBill demo data is ready.")

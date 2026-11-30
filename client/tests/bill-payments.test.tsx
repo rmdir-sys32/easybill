@@ -16,6 +16,7 @@ const sampleBill = {
   customerName: "Asha Rao",
   customerPhone: "9876543210",
   shopName: "Corner Shop",
+  merchantName: "Corner Shop owner",
   shopPhone: "9876501234",
   upiId: "corner@bank",
   items: [{ id: 8, name: "Fresh Rice", detail: "1 kg", price: 5000, quantity: 2, image: "https://images.unsplash.com/photo-1586201375761-83865001e31c" }],
@@ -99,7 +100,7 @@ describe("final bills and payment confirmation UI", () => {
     render(<BillPayments role="customer" />)
 
     expect(await screen.findByRole("heading", { name: "Ready for payment" })).toBeInTheDocument()
-    expect(screen.getByRole("article")).toHaveTextContent("Corner Shop · 9876501234")
+    expect(screen.getByRole("article")).toHaveTextContent("Corner Shop · Corner Shop owner · 9876501234")
     const billHeader = screen.getByRole("heading", { name: "Ready for payment" }).parentElement
     expect(billHeader?.textContent).not.toMatch(/₹/)
     const detailsSummary = screen.getByText("Finalized bill details")

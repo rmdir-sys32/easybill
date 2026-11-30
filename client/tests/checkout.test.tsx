@@ -20,6 +20,7 @@ describe("customer checkout", () => {
         return { ok: true, json: async () => ({ name: "Demo Customer", phone: "9988776655" }) }
       }
       if (url.endsWith("/bills")) return { ok: true, json: async () => structuredClone(customerBills) }
+      if (url.endsWith("/bookkeeping/balances")) return { ok: true, json: async () => [] }
       if (url.endsWith("/auth/csrf")) return { ok: true, json: async () => ({ csrf_token: "test-csrf" }) }
       return { ok: false, json: async () => ({ detail: "Unexpected frontend test fetch" }) }
     })
@@ -88,7 +89,7 @@ describe("customer checkout", () => {
       const bagBadge = header?.querySelector('div[class*="min-[420px]:flex"]')
       expect(bagBadge).toHaveClass("hidden", "min-[420px]:flex")
       const subtitle = header?.querySelector("p")
-      expect(subtitle).toHaveClass("text-xs", "min-[400px]:text-sm")
+      expect(subtitle).toHaveClass("text-[11px]", "min-[400px]:text-xs", "sm:text-sm")
     } finally {
       window.innerWidth = originalWidth
     }
@@ -197,7 +198,7 @@ describe("customer checkout", () => {
     await user.click(screen.getByRole("button", { name: /show shopping list qr code/i }))
     await user.click(screen.getByRole("button", { name: "Copy QR link" }))
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Select and copy the link below")
+    expect(await screen.findByText("Select and copy the link below, then paste it into the merchant portal.")).toHaveAttribute("role", "status")
     expect((screen.getByLabelText("Customer QR link") as HTMLInputElement).value).toContain("/merchant#cart=")
   })
 

@@ -41,7 +41,7 @@ python -m uvicorn app.main:app --reload
 
 Open `http://127.0.0.1:8000/health` for the health response or `http://127.0.0.1:8000/docs` for the API explorer. The Next.js client uses `EASYBILL_API_URL` (default `http://127.0.0.1:8000`) and should be restarted after changing its config.
 
-`python -m app.seed` creates development-only demo accounts and a sample shop catalogue idempotently. Demo sign-in: `customer@easybill.demo` or `merchant@easybill.demo`, password `EasyBill123!`. Seeding is disabled outside development and does not reset existing passwords.
+`python -m app.seed` creates demo accounts and a sample shop catalogue idempotently. Seeding is disabled outside development unless `EASYBILL_SEED_DEMO_ACCOUNTS=true` is set; it does not reset existing passwords. Demo sign-in: `customer@easybill.demo` or `merchant@easybill.demo`, password `EasyBill123!`. These shared credentials are for evaluation only, not real customer data.
 
 The demo customer has sample phone `+1 202-555-0143`. The demo merchant is EasyBill Demo Merchant at EasyBill Demo Store, with sample phone `+1 202-555-0142` and nonpayable UPI ID `easybill-demo@easybill.invalid`. Rerunning the seed fills blank demo contact and UPI fields and preserves existing values.
 

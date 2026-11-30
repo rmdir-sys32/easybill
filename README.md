@@ -8,7 +8,7 @@ Customers can also choose **Pay later**. EasyBill records the bill as shop credi
 
 EasyBill is designed for customers to add products by speaking and for shopkeepers to remove or adjust items by voice during review. The Wispr Flow API is not connected to EasyBill. Customers can use the separate Wispr Flow voice-dictation app to put product names into the checkout search field, then add the matched item with the on-screen control. Voice commands for shopkeepers to remove or adjust items are not implemented yet; the merchant portal currently uses on-screen quantity controls. The voice-driven merchant flow remains planned work.
 
-> **Render deployment:** When deploying the frontend on Render, set `EASYBILL_API_URL` to the backend service's public Render URL (for example, `https://your-backend.onrender.com`). Keep `DATABASE_URL` on the backend service only; the frontend calls the API and does not connect directly to PostgreSQL.
+> **Render deployment:** When deploying the frontend on Render, set `EASYBILL_API_URL` to the backend service's public Render URL (for example, `https://your-backend.onrender.com`). Keep `DATABASE_URL` on the backend service only; the frontend calls the API and does not connect directly to PostgreSQL. To enable the public evaluation accounts shown on the landing page, set `EASYBILL_SEED_DEMO_ACCOUNTS=true` on the backend service. These shared accounts are for demos only; do not use them with real customer data.
 
 ## Start EasyBill with Docker
 
@@ -30,14 +30,14 @@ Open these addresses after the containers start:
 
 ### Demo accounts
 
-Use these local development accounts to explore the customer and merchant experiences:
+Use these demo accounts to explore the customer and merchant experiences:
 
 | Role | Email | Password |
 | --- | --- | --- |
 | Customer | `customer@easybill.demo` | `EasyBill123!` |
 | Merchant | `merchant@easybill.demo` | `EasyBill123!` |
 
-These are demo credentials. Do not use them for a public or production deployment.
+Docker Compose seeds these accounts locally. On Render, they are created when `EASYBILL_SEED_DEMO_ACCOUNTS=true` is set on the backend service. The public credentials are shared for evaluation; do not use them with real customer data.
 
 ### Run in the background
 

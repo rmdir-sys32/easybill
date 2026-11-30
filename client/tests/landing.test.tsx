@@ -10,11 +10,14 @@ function expectPath(link: HTMLElement, path: string) {
 }
 
 describe("EasyBill landing page", () => {
-  it("keeps development credentials out of non-development builds", () => {
+  it("shows demo credentials and role-specific sign-in actions", () => {
     render(<HomePage />)
-    expect(screen.queryByText("merchant@easybill.demo")).not.toBeInTheDocument()
-    expect(screen.queryByText("customer@easybill.demo")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /sign in to continue/i })).toHaveAttribute("href", "/login")
+    expect(screen.getByText("merchant@easybill.demo")).toBeInTheDocument()
+    expect(screen.getByText("customer@easybill.demo")).toBeInTheDocument()
+    expect(screen.getAllByText("EasyBill123!")).toHaveLength(2)
+    expect(screen.getByRole("link", { name: /sign in as merchant/i })).toHaveAttribute("href", "/login?role=merchant")
+    expect(screen.getByRole("link", { name: /sign in as customer/i })).toHaveAttribute("href", "/login?role=customer")
+    expect(screen.queryByRole("link", { name: /sign in to continue/i })).not.toBeInTheDocument()
   })
 
   it("routes registration CTAs with the chosen role", () => {

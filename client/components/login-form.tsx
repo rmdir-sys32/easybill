@@ -15,12 +15,10 @@ const demoAccounts = {
   customer: { email: "customer@easybill.demo", password: "EasyBill123!" },
   merchant: { email: "merchant@easybill.demo", password: "EasyBill123!" },
 }
-const showDemoCredentials = process.env.NODE_ENV === "development"
-
 export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
   const router = useRouter()
-  const [email, setEmail] = useState(showDemoCredentials ? demoAccounts[role].email : "")
-  const [password, setPassword] = useState(showDemoCredentials ? demoAccounts[role].password : "")
+  const [email, setEmail] = useState(demoAccounts[role].email)
+  const [password, setPassword] = useState(demoAccounts[role].password)
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
   const [shopName, setShopName] = useState("")
@@ -29,8 +27,8 @@ export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    setEmail(mode === "login" && showDemoCredentials ? demoAccounts[role].email : "")
-    setPassword(mode === "login" && showDemoCredentials ? demoAccounts[role].password : "")
+    setEmail(mode === "login" ? demoAccounts[role].email : "")
+    setPassword(mode === "login" ? demoAccounts[role].password : "")
     setMessage("")
   }, [role, mode])
 
@@ -58,6 +56,13 @@ export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
       if (!response.ok) {
         if (Array.isArray(result.detail) && result.detail.some((issue: { loc?: string[] }) => issue.loc?.includes("upi_id"))) {
           throw new Error("Enter a UPI ID in the format yourshop@bank, or leave it blank.")
+        }
+        if (Array.isArray(result.detail)) {
+          const validationMessage = result.detail
+            .map((issue: { msg?: string }) => issue.msg)
+            .filter(Boolean)
+            .join(" ")
+          if (validationMessage) throw new Error(validationMessage)
         }
         throw new Error(typeof result.detail === "string" ? result.detail : "Check your account details and try again.")
       }
@@ -118,10 +123,10 @@ export function LoginForm({ role, mode, className, ...props }: LoginFormProps) {
           {submitting ? "Please wait…" : mode === "login" ? "Sign in" : role === "merchant" ? "Create merchant account" : "Create customer account"}
         </Button>
       </FieldGroup>
-      {mode === "login" && showDemoCredentials && (
+      {mode === "login" && (
         <Field>
           <FieldDescription className="break-words text-center">
-              Local demo: {demoAccounts[role].email} · {demoAccounts[role].password}
+              Demo credentials: {demoAccounts[role].email} · {demoAccounts[role].password}
           </FieldDescription>
         </Field>
       )}
