@@ -14,7 +14,7 @@ EasyBill helps neighborhood shops turn customer shopping lists into reviewed, it
 
 ## Start EasyBill with Docker
 
-Docker Compose is the supported way to run EasyBill. You do not need to install Node.js, Python, or PostgreSQL on your computer. Install and start Docker Desktop, then open a terminal in the EasyBill repository root (the directory containing `compose.yaml`).
+Docker Compose is the supported way to run EasyBill. You do not need to install Node.js, Python, or PostgreSQL on your computer. Install and start Docker Desktop, then open a terminal in the EasyBill repository root (the directory containing `docker-compose.yaml`).
 
 Build the images and start the database, API, and web app:
 
@@ -90,7 +90,7 @@ Port `5433` on your computer maps to PostgreSQL's port `5432` inside Docker. The
 ### Troubleshooting
 
 - **Docker engine is unavailable:** Start Docker Desktop and wait until it reports that the engine is running, then retry the Compose command.
-- **A port is already in use:** EasyBill publishes the app on `3000`, the API on `8000`, and PostgreSQL on `5433`. Stop the process using the conflicting host port or update the corresponding left-hand port in `compose.yaml`.
+- **A port is already in use:** EasyBill publishes the app on `3000`, the API on `8000`, and PostgreSQL on `5433`. Stop the process using the conflicting host port or update the corresponding left-hand port in `docker-compose.yaml`.
 - **The app is still starting:** The first build can take a few minutes. Check `docker compose logs -f` and wait for the backend and client startup messages before opening the app.
 - **A database or migration error appears:** Check `docker compose logs -f db backend`. If this is disposable local demo data and you want a fresh database, run `docker compose down --volumes` and start again. This deletes all database contents.
 
@@ -101,7 +101,7 @@ backend/   FastAPI application, PostgreSQL models, migrations, API tests
 client/    Next.js App Router frontend and UI tests
 docs/      Product requirements, architecture, and implementation progress
 images/    Product and design references
-compose.yaml
+docker-compose.yaml
 ```
 
 ## Stack
