@@ -6,13 +6,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.controllers.auth import _csrf_check, current_user
 from app.models.database import get_db
-from app.models.entities import Bill, BillEvent, SharedCart, Shop, User
+from app.models.entities import Bill, BillEvent, CreditLedgerEntry, SharedCart, Shop, User
 from app.views.payments import UpiId
 
 router = APIRouter(tags=["bills"])
@@ -28,6 +28,10 @@ class FinalizeBill(BaseModel):
 
 
 class PaymentMethod(BaseModel):
+    method: Literal["cash", "upi", "pay_later"]
+
+
+class ReceiptMethod(BaseModel):
     method: Literal["cash", "upi"]
 
 
@@ -40,18 +44,29 @@ def merchant_shop(user: User, db: Session) -> Shop:
 
 def bill_view(bill: Bill, db: Session) -> dict:
     snapshot = copy.deepcopy(bill.snapshot)
+    shop = db.get(Shop, bill.shop_id)
+    merchant = db.get(User, shop.owner_id) if shop else None
     if not snapshot.get("shopPhone"):
-        shop = db.get(Shop, bill.shop_id)
-        merchant = db.get(User, shop.owner_id) if shop else None
         snapshot["shopPhone"] = merchant.phone if merchant else ""
+    total = int(snapshot["total"])
+    if bill.payment_method == "pay_later":
+        paid = db.scalar(select(func.coalesce(func.sum(CreditLedgerEntry.amount_paise), 0)).where(
+            CreditLedgerEntry.bill_id == bill.id,
+            CreditLedgerEntry.entry_type == "repayment",
+        )) or 0
+    else:
+        paid = total if bill.status == "merchant_confirmed" else 0
     return {
         **snapshot,
+        "merchantName": snapshot.get("merchantName") or (merchant.name if merchant else "Shopkeeper"),
         "id": bill.id,
         "cartId": str(bill.cart_id),
         "cartRevision": bill.cart_revision,
         "cartGeneration": bill.cart_generation,
         "paymentMethod": bill.payment_method,
         "status": bill.status,
+        "paidAmount": int(paid),
+        "remainingBalance": 0 if bill.status == "cancelled" else max(0, total - int(paid)),
         "confirmedAt": bill.confirmed_at.isoformat() if bill.confirmed_at else None,
         "confirmedBy": bill.confirmed_by,
         "createdAt": bill.created_at.isoformat() if bill.created_at else None,
@@ -130,18 +145,33 @@ def finalize(payload: FinalizeBill, request: Request,
     subtotal = sum(item["price"] * item["quantity"] for item in items)
     discount = min(2000, subtotal) if cart.data.get("couponApplied") else 0
     customer = db.get(User, cart.customer_id)
+    method = cart.data.get("payment")
+    payment_method = "pay_later" if method == "pay_later" else "upi" if method == "upi" and shop.upi_id else "cash"
+    if payment_method == "pay_later" and subtotal - discount <= 0:
+        raise HTTPException(409, "A zero-value bill cannot be added to shop credit")
     bill = Bill(
         id=secrets.token_urlsafe(24), customer_id=customer.id, shop_id=shop.id,
         cart_id=cart.id, cart_revision=cart.revision, cart_generation=cart.generation,
         snapshot={"customerName": customer.name, "customerPhone": customer.phone,
-                  "shopName": shop.name, "shopPhone": user.phone, "upiId": shop.upi_id,
+                  "shopName": shop.name, "shopPhone": user.phone, "merchantName": user.name, "upiId": shop.upi_id,
                   "items": items, "subtotal": subtotal, "discount": discount, "total": subtotal - discount},
-        payment_method="upi" if cart.data.get("payment") == "upi" and shop.upi_id else "cash",
+        payment_method=payment_method,
         status="unpaid",
     )
     db.add(bill)
     try:
         db.flush()
+        if payment_method == "pay_later":
+            db.add(CreditLedgerEntry(
+                shop_id=shop.id,
+                customer_id=customer.id,
+                bill_id=bill.id,
+                actor_id=user.id,
+                entry_type="charge",
+                amount_paise=subtotal - discount,
+                idempotency_key=f"credit-charge:{bill.id}",
+                note="Pay-later bill",
+            ))
         cart.revision += 1
         db.add(BillEvent(bill_id=bill.id, actor_id=user.id, kind="finalized",
                          details={"cartRevision": cart.revision, "paymentMethod": bill.payment_method}))
@@ -163,6 +193,10 @@ def select_payment(bill_id: str, payload: PaymentMethod, request: Request,
     bill = owned_bill(bill_id, user, db, lock=True)
     if bill.status != "unpaid":
         raise HTTPException(409, "Payment is already confirmed; the method cannot be changed")
+    if payload.method == "pay_later" and bill.payment_method != "pay_later":
+        raise HTTPException(409, "Choose pay later in the cart before the merchant finalizes the bill")
+    if bill.payment_method == "pay_later" and payload.method != "pay_later":
+        raise HTTPException(409, "A shop-credit bill cannot be changed to pay now; ask the merchant to cancel it")
     if payload.method == "upi" and not bill.snapshot.get("upiId"):
         raise HTTPException(409, "UPI is unavailable for this bill; merchant UPI setup is required before finalization")
     if bill.payment_method != payload.method:
@@ -176,7 +210,7 @@ def select_payment(bill_id: str, payload: PaymentMethod, request: Request,
 
 
 @router.post("/bills/{bill_id}/confirm-payment")
-def confirm_payment(bill_id: str, payload: PaymentMethod, request: Request,
+def confirm_payment(bill_id: str, payload: ReceiptMethod, request: Request,
                     user: User = Depends(current_user("merchant")), db: Session = Depends(get_db)):
     _csrf_check(request)
     initial_bill = owned_bill(bill_id, user, db)

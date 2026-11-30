@@ -54,9 +54,19 @@ Set `EASYBILL_ENVIRONMENT` and `DATABASE_URL` in `.env` when needed. The example
 
 ## Finalized bills and payment records
 
-Apply migrations through `0005_transaction_lifecycle`. A merchant first saves a real UPI ID via `/merchant/settings`, then finalizes a reviewed cart revision through `/bills/finalize`. Bill snapshots remain unchanged by later cart edits. `/bills` and `/bills/{id}` are role- and ownership-scoped. Only a customer can choose their unpaid bill's cash/UPI method, and only its merchant can confirm receipt through `/bills/{id}/confirm-payment`.
+Apply all migrations through the current Alembic head. A merchant first saves a real UPI ID via `/merchant/settings`, then finalizes a reviewed cart revision through `/bills/finalize`. Bill snapshots remain unchanged by later cart edits. `/bills` and `/bills/{id}` are role- and ownership-scoped. Customers choose cash, UPI, or shop credit in the cart; only the bill's merchant can confirm cash receipt through `/bills/{id}/confirm-payment`.
 
 Payment status `merchant_confirmed` records a merchant's assertion of receipt. It is not an automatically verified bank or gateway payment. UPI app launches have no payment-status side effect. Audit events and confirmation actor/time are stored in PostgreSQL.
 
 
 Finalized cart generations are read-only until payment is confirmed. Customers may cancel an unpaid bill and return to the same items in an editable cart via `POST /carts/mine/reopen-transaction` with its `billId`; the cancelled bill is hidden from active bill lists and the cart generation advances. After payment, customers may start a new empty transaction via `POST /carts/mine/new-transaction` with the paid `billId`. Both flows keep the same QR token. The API exposes `generation`, `lifecycle` and `billId` on carts, and `cartGeneration` on bills.
+
+## Shop-credit bookkeeping
+
+Choosing `pay_later` records a charge when the merchant finalizes the bill. Credit is scoped to the customer/shop pair; the customer's remaining balance is derived from ledger charges minus repayments and reversals instead of being stored as one misleading balance on the customer account. Ledger entries retain the shop, customer, bill, recording actor, amount in paise, method, note, and time.
+
+- `GET /bookkeeping/balances` is customer-only and returns positive balances grouped by shop, with shopkeeper name, phone, and recent ledger entries.
+- `GET /bookkeeping/customers` is merchant-only and lists customers with outstanding balances for that merchant's shop.
+- `POST /bills/{id}/repayments` is merchant-only and accepts an amount in paise, `cash` or `upi`, and an idempotency key. The merchant can record partial or full repayments only for bills belonging to their own shop.
+- A full repayment closes the bill. A partial repayment leaves it open and reduces the remaining balance. A pay-later bill with no repayment can be cancelled with a matching ledger reversal; a bill with any recorded repayment cannot be cancelled.
+- Repayment status is a merchant report, not independent bank verification. Agree repayment terms directly; EasyBill does not calculate interest or provide regulated lending services.

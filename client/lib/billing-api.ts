@@ -5,14 +5,17 @@ export type Bill = {
   customerName: string
   customerPhone: string
   shopName: string
+  merchantName: string
   shopPhone?: string
   upiId: string
   items: { id: number; name: string; detail: string; price: number; quantity: number; image?: string }[]
   total: number
   subtotal: number
   discount: number
-  paymentMethod: "cash" | "upi"
-  status: "unpaid" | "merchant_confirmed" | "cancelled"
+  paymentMethod: "cash" | "upi" | "pay_later"
+  status: "unpaid" | "partially_paid" | "merchant_confirmed" | "cancelled"
+  paidAmount: number
+  remainingBalance: number
   confirmedAt: string | null
   confirmedBy: number | null
   createdAt: string

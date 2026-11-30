@@ -1,6 +1,7 @@
 "use client"
 
 import { BillPayments } from "@/components/bill-payments"
+import { CustomerBookkeeping } from "@/components/bookkeeping"
 import { cartApi } from "@/lib/cart-api"
 import Image from "next/image"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -8,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { SignOutButton } from "@/components/sign-out-button"
 import {
   Bank,
+  BookOpen,
   Check,
   Copy,
   MagnifyingGlass,
@@ -64,6 +66,7 @@ const catalogue: Product[] = [
 const paymentOptions = [
   { id: "upi", label: "UPI", icon: QrCode },
   { id: "cash", label: "Cash", icon: Money },
+  { id: "pay_later", label: "Pay later", icon: BookOpen },
 ]
 
 function money(paise: number) {
@@ -292,6 +295,7 @@ export default function CheckoutPage() {
         {customerAccount}
         {!cartReady ? <p role="status">{syncMessage}</p> : <>
           <BillPayments role="customer" activeBillId={activeBillId} />
+          <CustomerBookkeeping />
           {lifecycle === "awaiting_payment" && <button type="button" onClick={cancelTransaction} disabled={startingTransaction} className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--almond)] px-4 py-3 font-semibold disabled:opacity-50">{startingTransaction ? "Cancelling..." : "Cancel transaction & return to cart"}</button>}
           {lifecycle === "paid" && <button type="button" onClick={newTransaction} disabled={startingTransaction} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--almond)] px-4 py-3 font-semibold disabled:opacity-50"><Plus aria-hidden="true" size={20} />{startingTransaction ? "Starting..." : "New transaction"}</button>}
           <p role="status" className="mt-3 text-sm text-[var(--ink-soft)]">{transactionError}</p>
@@ -487,6 +491,10 @@ export default function CheckoutPage() {
           )}
         </section>
 
+        <div className="px-3 min-[360px]:px-5 sm:px-8">
+          <CustomerBookkeeping />
+        </div>
+
         <section className="space-y-5 bg-[var(--baby-pink)] px-3 min-[360px]:px-5 py-6 sm:px-8" aria-labelledby="bill-title">
           <div>
             <h2 id="bill-title" className="text-lg font-semibold tracking-[-0.02em]">Bill total</h2>
@@ -536,7 +544,7 @@ export default function CheckoutPage() {
               <Bank aria-hidden="true" size={18} />
               Payment method
             </legend>
-            <div className="grid grid-cols-2 gap-1 min-[360px]:gap-2">
+            <div className="grid grid-cols-3 gap-1 min-[360px]:gap-2">
               {paymentOptions.map((option) => {
                 const Icon = option.icon
                 const selected = payment === option.id
@@ -565,7 +573,9 @@ export default function CheckoutPage() {
               })}
             </div>
             <p className="mt-2 text-xs text-[var(--ink-soft)]">
-              Selection records your preference. It does not confirm payment.
+              {payment === "pay_later"
+                ? "Adds the finalized bill to this shop’s balance. Agree on repayment with the shopkeeper."
+                : "Selection records your preference. It does not confirm payment."}
             </p>
           </fieldset>
 

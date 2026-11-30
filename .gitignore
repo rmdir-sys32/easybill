@@ -18,6 +18,7 @@
 
 # Local databases, logs, and browser artifacts
 backend/.postgres/
+easybill_snapshot.sql
 .playwright-mcp/
 *.db
 *.sqlite

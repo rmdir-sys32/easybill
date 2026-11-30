@@ -36,3 +36,13 @@ All timestamps use ISO 8601 with the `Asia/Kolkata` offset.
 
 - Added merchant phone and optional UPI ID to registration. The backend saves the UPI ID on the merchant's shop and validates it using the same rules as payment settings.
 - Confirmed local PostgreSQL is at migration head and seeded the demo contact details. Updated the demo merchant's UPI ID to a nonpayable placeholder and verified it through authenticated API requests. Bills using that placeholder hide the payment app link.
+
+### 2026-11-30T22:42:01+05:30 — Customer shop-credit bookkeeping
+
+- Added a pay-later payment choice to the customer cart. Merchant bill finalization creates a shop-scoped customer credit charge.
+- Added a durable ledger for charges, partial/full repayments, and cancellation reversals. Balance is derived per customer and shop so debts to separate shops cannot be conflated on one customer row.
+- Added customer balance/history API and UI showing shopkeeper and shop contact details; added merchant-only shop balances and repayment recording, scoped to bills owned by that shop.
+- Added idempotency keys, repayment caps, actor/time audit events, partial-payment state, and authorization/CSRF checks. A pay-later bill with a recorded repayment cannot be cancelled.
+- Added Alembic migration `0008_shop_credit_ledger` and updated the backend, client, and root product documentation.
+- Checks: backend `compileall` passed; Alembic reports `0008_shop_credit_ledger` as head; FastAPI OpenAPI includes the bookkeeping and repayment routes; `pnpm exec tsc --noEmit` passed; `docker compose -f docker-compose.yaml config --quiet` passed.
+- Not run: automated tests. Docker engine is unavailable in this environment, so the migration has not been applied against the running Compose database and the end-to-end flow remains unverified.

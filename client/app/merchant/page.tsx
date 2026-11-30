@@ -1,6 +1,7 @@
 "use client"
 
 import { BillPayments, FinalizeBillButton } from "@/components/bill-payments"
+import { MerchantBookkeeping } from "@/components/bookkeeping"
 import { cartApi } from "@/lib/cart-api"
 import { billingApi } from "@/lib/billing-api"
 import { BillItems, type BillLineItem } from "@/components/bill-items"
@@ -25,7 +26,7 @@ type CustomerOrder = {
 }
 
 const STORAGE_KEY = "easybill-merchant-orders"
-const paymentNames: Record<string, string> = { upi: "UPI", cash: "Cash", card: "Card" }
+const paymentNames: Record<string, string> = { upi: "UPI", cash: "Cash", card: "Card", pay_later: "Pay later · shop credit" }
 
 function formatMoney(paise: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100)
@@ -203,6 +204,7 @@ export default function MerchantPage() {
           </section>
 
           <BillPayments role="merchant" cartGenerations={Object.fromEntries(orders.map((order) => [order.id, order.generation]))} />
+          <MerchantBookkeeping />
 
           {(pendingOrders.length > 0 || orders.length === 0) && (
           <section className="min-w-0" aria-labelledby="customers-title">

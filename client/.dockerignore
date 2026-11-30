@@ -1,0 +1,12 @@
+node_modules
+.next
+coverage
+test-results
+playwright-report
+*.log
+.git
+.gitignore
+.dockerignore
+.env
+.env.*
+!.env.example

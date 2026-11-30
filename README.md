@@ -2,15 +2,13 @@
 
 EasyBill helps neighborhood shops turn customer shopping lists into reviewed, itemized bills. Customers build and share a cart with a QR link. Merchants open the shared cart, review its items, and finalize a bill. Bills keep a snapshot of the shop, items, prices, and payment choice.
 
-## Features
+Customers can also choose **Pay later**. EasyBill records the bill as shop credit, shows the balance due to that specific shop and shopkeeper, and lets the merchant record partial or full repayments.
 
-- Customer and merchant sign-up and sign-in with separate roles.
-- Customer carts shared with an opaque QR token.
-- Merchant cart review and bill finalization.
-- Shop-owned catalogue and UPI settings.
-- Cash and UPI payment choices with merchant-reported receipt confirmation.
-- PostgreSQL storage, Alembic migrations, and development demo data.
-- Role-protected customer and merchant pages and API endpoints.
+## Voice input
+
+EasyBill is designed for customers to add products by speaking and for shopkeepers to remove or adjust items by voice during review. The Wispr Flow API is not connected to EasyBill. Customers can use the separate Wispr Flow voice-dictation app to put product names into the checkout search field, then add the matched item with the on-screen control. Voice commands for shopkeepers to remove or adjust items are not implemented yet; the merchant portal currently uses on-screen quantity controls. The voice-driven merchant flow remains planned work.
+
+> **Render deployment:** When deploying the frontend on Render, set `EASYBILL_API_URL` to the backend service's public Render URL (for example, `https://your-backend.onrender.com`). Keep `DATABASE_URL` on the backend service only; the frontend calls the API and does not connect directly to PostgreSQL.
 
 ## Start EasyBill with Docker
 
@@ -73,6 +71,88 @@ Stopping the services keeps the database volume. To delete the database and all 
 docker compose down --volumes
 ```
 
+## Architecture and flows
+
+### Customer-to-merchant flow
+
+The customer shares a cart QR or link. The merchant reviews the live cart and finalizes it as a bill snapshot. Merchant edits are available only when the customer has allowed them.
+
+```mermaid
+flowchart LR
+    C[Customer signs in] --> L[Build and review cart]
+    L --> S[Share cart QR or link]
+    S --> M[Merchant signs in]
+    M --> R[Scan QR or paste link]
+    R --> V[Review shared cart]
+    V --> Q{Customer allowed edits?}
+    Q -->|Yes| E[Adjust quantities if needed]
+    Q -->|No| F[Keep cart read-only]
+    E --> B[Finalize bill]
+    F --> B
+    B --> I[Immutable bill snapshot]
+    I --> P[Customer views bill and payment choice]
+    P --> CSH{Cash payment?}
+    CSH -->|Yes| MC[Merchant records cash received]
+    CSH -->|UPI| U[Show configured UPI instructions]
+```
+
+### QR cart sequence
+
+The QR contains an opaque cart token. The merchant portal uses that token to fetch the latest cart from the backend.
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant Web as Customer web app
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    actor Merchant
+    participant Portal as Merchant portal
+
+    Customer->>Web: Add items and quantities
+    Web->>API: Save cart with current revision
+    API->>DB: Store cart and opaque token
+    DB-->>API: Persisted cart
+    API-->>Web: Cart token and latest revision
+    Customer->>Merchant: Show cart QR
+    Merchant->>Portal: Scan QR or paste link
+    Portal->>API: Request shared cart using token
+    API->>DB: Find cart and current bill state
+    DB-->>API: Cart, owner details, revision
+    API-->>Portal: Authorized merchant cart view
+    Merchant->>Portal: Review and finalize
+    Portal->>API: Finalize token and reviewed revision
+    API->>DB: Snapshot bill and advance cart revision
+    DB-->>API: Saved bill
+    API-->>Portal: Finalized bill details
+```
+
+### Application architecture
+
+```mermaid
+flowchart TB
+    Customer[Customer browser] -->|HTTPS / web UI| Next[Next.js frontend]
+    Merchant[Merchant browser] -->|HTTPS / web UI| Next
+    Next -->|Authenticated API requests| FastAPI[FastAPI backend]
+    FastAPI -->|SQLAlchemy and migrations| Postgres[(PostgreSQL)]
+    FastAPI --> Auth[Role-specific sessions and authorization]
+    FastAPI --> Cart[Shared cart and revision lifecycle]
+    FastAPI --> Bill[Bill snapshots and payment reports]
+    Auth --> Postgres
+    Cart --> Postgres
+    Bill --> Postgres
+```
+
+## Features
+
+- Customer and merchant sign-up and sign-in with separate roles.
+- Customer carts shared with an opaque QR token.
+- Merchant cart review and bill finalization.
+- Merchant UPI details captured during registration.
+- Cash and UPI payment choices; the merchant records cash receipt, while UPI confirmation requires a payment-provider integration.
+- PostgreSQL storage, Alembic migrations, and development demo data.
+- Role-protected customer and merchant pages and API endpoints.
+
 ### Database connection
 
 The backend connects to PostgreSQL automatically over Docker's internal network. To connect to the database from a desktop database client, use:
@@ -111,4 +191,4 @@ docker-compose.yaml
 - Database: PostgreSQL
 - Local startup: Docker Compose
 
-This is a development setup. Payment selection or opening a UPI app does not verify a transfer. A merchant must confirm receipt in EasyBill.
+This is a development setup. Payment selection or opening a UPI app does not verify a transfer. Cash receipt is recorded by the merchant; UPI provider confirmation is not integrated yet.

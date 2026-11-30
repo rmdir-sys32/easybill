@@ -76,8 +76,8 @@ class Bill(Base):
     __tablename__ = "bills"
     __table_args__ = (
         UniqueConstraint("cart_id", "cart_generation", name="uq_bill_cart_generation"),
-        CheckConstraint("status IN ('unpaid', 'merchant_confirmed', 'cancelled')", name="ck_bill_status"),
-        CheckConstraint("payment_method IN ('cash', 'upi')", name="ck_bill_payment_method"),
+        CheckConstraint("status IN ('unpaid', 'partially_paid', 'merchant_confirmed', 'cancelled')", name="ck_bill_status"),
+        CheckConstraint("payment_method IN ('cash', 'upi', 'pay_later')", name="ck_bill_payment_method"),
     )
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -86,7 +86,7 @@ class Bill(Base):
     cart_revision: Mapped[int] = mapped_column(Integer, nullable=False)
     cart_generation: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
-    payment_method: Mapped[str] = mapped_column(String(8), nullable=False)
+    payment_method: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="unpaid")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -100,4 +100,26 @@ class BillEvent(Base):
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     details: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CreditLedgerEntry(Base):
+    __tablename__ = "credit_ledger_entries"
+    __table_args__ = (
+        CheckConstraint("entry_type IN ('charge', 'repayment', 'reversal')", name="ck_credit_entry_type"),
+        CheckConstraint("amount_paise > 0", name="ck_credit_entry_amount_positive"),
+        CheckConstraint("payment_method IS NULL OR payment_method IN ('cash', 'upi')", name="ck_credit_entry_payment_method"),
+        UniqueConstraint("idempotency_key", name="uq_credit_entry_idempotency_key"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"), index=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    bill_id: Mapped[str] = mapped_column(ForeignKey("bills.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    entry_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    payment_method: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    note: Mapped[str] = mapped_column(String(250), nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1,7 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { ArrowSquareOut, CheckCircle, Copy, Money, QrCode } from "@phosphor-icons/react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { ArrowSquareOut, BookOpen, CheckCircle, Copy, Money, QrCode } from "@phosphor-icons/react"
 import { billingApi, billMoney, type Bill } from "@/lib/billing-api"
 import { BillItems } from "@/components/bill-items"
 
@@ -46,7 +46,9 @@ export function FinalizeBillButton({ token, revision, empty }: { token: string; 
     setNotice("")
     try {
       const bill: Bill = await billingApi("bills/finalize", { method: "POST", body: JSON.stringify({ token, revision }) })
-      setNotice(`Bill #${bill.id} finalized. The customer can now pay.`)
+      setNotice(bill.paymentMethod === "pay_later"
+        ? `Bill #${bill.id} finalized and added to the customer's shop balance.`
+        : `Bill #${bill.id} finalized. The customer can now pay.`)
       window.dispatchEvent(new Event("easybill-bills-updated"))
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not finalize bill") }
     finally { setBusy(false) }
@@ -60,9 +62,15 @@ export function FinalizeBillButton({ token, revision, empty }: { token: string; 
 function BillCard({ initialBill, role, refresh }: { initialBill: Bill; role: "merchant" | "customer"; refresh: () => void }) {
   const bill = initialBill
   const paid = bill.status === "merchant_confirmed"
+  const isCredit = bill.paymentMethod === "pay_later"
+  const remainingBalance = Number.isFinite(bill.remainingBalance) ? bill.remainingBalance : paid ? 0 : bill.total
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [notice, setNotice] = useState("")
+  const [repaymentAmount, setRepaymentAmount] = useState((remainingBalance / 100).toFixed(2))
+  const [repaymentMethod, setRepaymentMethod] = useState<"cash" | "upi">("cash")
+  const repaymentKey = useRef<string | null>(null)
+  useEffect(() => setRepaymentAmount((remainingBalance / 100).toFixed(2)), [bill.id, remainingBalance])
   async function changeMethod(method: "cash" | "upi") {
     setBusy(true)
     try {
@@ -81,20 +89,43 @@ function BillCard({ initialBill, role, refresh }: { initialBill: Bill; role: "me
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not confirm receipt") }
     finally { setBusy(false) }
   }
+  async function recordRepayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const amountPaise = Math.round(Number(repaymentAmount) * 100)
+    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise > remainingBalance) {
+      setNotice("Enter a repayment up to the remaining balance.")
+      return
+    }
+    setBusy(true)
+    setNotice("")
+    try {
+      const idempotencyKey = repaymentKey.current ?? crypto.randomUUID()
+      repaymentKey.current = idempotencyKey
+      await billingApi(`bills/${bill.id}/repayments`, {
+        method: "POST",
+        body: JSON.stringify({ amount_paise: amountPaise, method: repaymentMethod, idempotency_key: idempotencyKey }),
+      })
+      repaymentKey.current = null
+      window.dispatchEvent(new Event("easybill-bills-updated"))
+      refresh()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not record repayment")
+    } finally { setBusy(false) }
+  }
   const upiLink = `upi://pay?${new URLSearchParams({ pa: bill.upiId || "", pn: bill.shopName, am: (bill.total / 100).toFixed(2), cu: "INR", tr: bill.id, tn: "EasyBill purchase" })}`
   return <article className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-black/5">
     {paid ? <>
-      <h3 className="font-semibold">Payment confirmed</h3>
+      <h3 className="font-semibold">{isCredit ? "Shop credit settled" : "Payment confirmed"}</h3>
       <p className="mt-1 break-all text-xs text-[var(--ink-soft)]">Bill #{bill.id}</p>
       <div className="mt-4 rounded-xl bg-[var(--pistachio)] p-3" role="status">
-        <p className="flex items-center gap-2 font-semibold"><CheckCircle aria-hidden="true" size={22} /> {bill.paymentMethod === "cash" ? "Cash received" : "UPI received"}</p>
+        <p className="flex items-center gap-2 font-semibold"><CheckCircle aria-hidden="true" size={22} /> {isCredit ? "Balance fully repaid" : bill.paymentMethod === "cash" ? "Cash received" : "UPI received"}</p>
         <p className="mt-2 text-sm">{billMoney(bill.total)} · confirmed by the merchant</p>
         <p className="mt-1 text-xs text-[var(--ink-soft)]">{bill.confirmedAt ? new Date(bill.confirmedAt).toLocaleString() : ""} · {bill.shopName}</p>
         <p className="mt-2 text-xs text-[var(--ink-soft)]">Payment was recorded by the merchant and has not been independently verified by a bank or payment provider.</p>
       </div>
     </> : <>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h3 className="font-semibold">{role === "merchant" && bill.paymentMethod === "upi" ? "Payment processing" : "Ready for payment"}</h3><p className="mt-1 break-all text-xs text-[var(--ink-soft)]">Bill #{bill.id}</p><p className="mt-1 text-xs text-[var(--ink-soft)]">{role === "customer" ? `${bill.shopName} · ${bill.shopPhone || "Phone unavailable"}` : bill.customerName}</p></div>
+      <div><h3 className="font-semibold">{isCredit ? "Pay-later balance" : role === "merchant" && bill.paymentMethod === "upi" ? "Payment processing" : "Ready for payment"}</h3><p className="mt-1 break-all text-xs text-[var(--ink-soft)]">Bill #{bill.id}</p><p className="mt-1 text-xs text-[var(--ink-soft)]">{role === "customer" ? `${bill.shopName} · ${bill.merchantName}${bill.shopPhone ? ` · ${bill.shopPhone}` : ""}` : `${bill.customerName}${bill.customerPhone ? ` · ${bill.customerPhone}` : ""}`}</p></div>
     </div>
     {role === "merchant" && bill.paymentMethod === "upi" && <p className="mt-2 text-sm text-[var(--ink-soft)]" role="status">Waiting for payment provider confirmation.</p>}
     <details open className="mt-3 text-sm">
@@ -108,7 +139,7 @@ function BillCard({ initialBill, role, refresh }: { initialBill: Bill; role: "me
       </div>
       <p className="mt-2 break-words text-xs text-[var(--ink-soft)]">{bill.customerName}{bill.customerPhone ? ` · ${bill.customerPhone}` : ""}</p>
     </details>
-      {role === "customer" && <fieldset className="mt-4">
+      {role === "customer" && !isCredit && <fieldset className="mt-4">
         <legend className="mb-2 text-sm font-medium">How would you like to pay?</legend>
         <div className="grid grid-cols-2 gap-2">
           {(["upi", "cash"] as const).map((method) => <button key={method} type="button" onClick={() => changeMethod(method)} disabled={busy || (method === "upi" && !bill.upiId)} aria-pressed={bill.paymentMethod === method} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium disabled:opacity-50 ${bill.paymentMethod === method ? "bg-[var(--pistachio)]" : "bg-[var(--baby-pink)]/50"}`}>
@@ -116,7 +147,15 @@ function BillCard({ initialBill, role, refresh }: { initialBill: Bill; role: "me
           </button>)}
         </div>
       </fieldset>}
-      {bill.paymentMethod === "upi" ? role === "customer" && bill.upiId ? <div className="mt-4 rounded-xl bg-[var(--pistachio)]/60 p-3">
+      {isCredit ? role === "customer" ? <div className="mt-4 rounded-xl bg-[var(--pistachio)]/60 p-3"><p className="flex items-center gap-2 font-semibold"><BookOpen aria-hidden="true" size={18} /> Remaining shop balance</p><strong className="mt-2 block text-xl tabular-nums">{billMoney(remainingBalance)}</strong><p className="mt-2 text-xs text-[var(--ink-soft)]">Shopkeeper: {bill.merchantName}{bill.shopPhone ? ` · ${bill.shopPhone}` : ""}. Contact them to agree on repayment.</p></div> : <form onSubmit={recordRepayment} className="mt-4 space-y-3 rounded-xl bg-[var(--pistachio)]/60 p-3">
+        <p className="font-semibold">Record customer repayment</p><p className="text-sm text-[var(--ink-soft)]">Remaining: <strong className="text-[var(--ink)]">{billMoney(remainingBalance)}</strong></p>
+        <label className="block text-sm" htmlFor={`repayment-${bill.id}`}>Amount received (₹)</label>
+        <input id={`repayment-${bill.id}`} type="number" min="0.01" step="0.01" max={(remainingBalance / 100).toFixed(2)} required value={repaymentAmount} onChange={(event) => { repaymentKey.current = null; setRepaymentAmount(event.target.value) }} className="h-11 w-full rounded-xl bg-white px-3 ring-1 ring-black/10" />
+        <label className="block text-sm" htmlFor={`repayment-method-${bill.id}`}>Received by</label>
+        <select id={`repayment-method-${bill.id}`} value={repaymentMethod} onChange={(event) => { repaymentKey.current = null; setRepaymentMethod(event.target.value as "cash" | "upi") }} className="h-11 w-full rounded-xl bg-white px-3 ring-1 ring-black/10"><option value="cash">Cash</option><option value="upi">UPI (merchant checked receipt)</option></select>
+        <button type="submit" disabled={busy || remainingBalance <= 0} className={`${actionClass} w-full`}>{busy ? "Saving repayment..." : "Record repayment"}</button>
+        <p className="text-xs text-[var(--ink-soft)]">This records the merchant’s report of money received; it is not independently verified.</p>
+      </form> : bill.paymentMethod === "upi" ? role === "customer" && bill.upiId ? <div className="mt-4 rounded-xl bg-[var(--pistachio)]/60 p-3">
         <p className="text-xs text-center text-[var(--ink-soft)]">Pay to {bill.shopName}</p>
         <div className="mt-2 flex items-center justify-center gap-2"><p className="break-all text-sm font-semibold">{bill.upiId}</p><button type="button" aria-label="Copy UPI ID" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/70" onClick={async () => {
           try { await navigator.clipboard.writeText(bill.upiId); setNotice("UPI ID copied") } catch { setNotice("Could not copy UPI ID") }

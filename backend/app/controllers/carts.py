@@ -2,11 +2,11 @@ import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.controllers.auth import current_user, _csrf_check
 from app.models.database import get_db
-from app.models.entities import Bill, BillEvent, SharedCart, User
+from app.models.entities import Bill, BillEvent, CreditLedgerEntry, SharedCart, User
 
 router = APIRouter(prefix="/carts", tags=["carts"])
 
@@ -22,7 +22,7 @@ class CartData(BaseModel):
     customerName: str = Field(default="", max_length=100)
     customerPhone: str = Field(default="", max_length=30)
     items: list[CartItem] = Field(max_length=30)
-    payment: Literal["upi", "cash", "card"] = "upi"
+    payment: Literal["upi", "cash", "card", "pay_later"] = "upi"
     allowMerchantEdits: bool = False
     couponApplied: bool = False
     revision: int = Field(default=0, ge=0)
@@ -154,6 +154,25 @@ def reopen_transaction(payload: NewTransaction, request: Request,
         raise HTTPException(409, "Payment is already confirmed; this cart can no longer be edited")
     if bill.status == "cancelled":
         return view(cart, db)
+    if bill.payment_method == "pay_later":
+        repaid = db.scalar(select(func.coalesce(func.sum(CreditLedgerEntry.amount_paise), 0)).where(
+            CreditLedgerEntry.bill_id == bill.id,
+            CreditLedgerEntry.entry_type == "repayment",
+        )) or 0
+        if repaid:
+            raise HTTPException(409, "This credit bill already has a repayment and cannot be cancelled")
+        total = int(bill.snapshot["total"])
+        if total:
+            db.add(CreditLedgerEntry(
+                shop_id=bill.shop_id,
+                customer_id=bill.customer_id,
+                bill_id=bill.id,
+                actor_id=user.id,
+                entry_type="reversal",
+                amount_paise=total,
+                idempotency_key=f"credit-reversal:{bill.id}",
+                note="Credit bill cancelled before repayment",
+            ))
     bill.status = "cancelled"
     cart.generation += 1
     cart.revision += 1

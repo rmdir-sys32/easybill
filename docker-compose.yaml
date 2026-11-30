@@ -33,6 +33,12 @@ services:
     command: >
       sh -c "alembic upgrade head && python -m app.seed &&
       python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app --reload-dir migrations"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; data=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)); assert data['status'] == 'ok'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   client:
     build: ./client
@@ -46,7 +52,8 @@ services:
       - easybill-node-modules:/app/node_modules
       - easybill-next:/app/.next
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   easybill-postgres:
