@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: easybill
+      POSTGRES_USER: easybill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-easybill-dev-password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - easybill-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U easybill -d easybill"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      EASYBILL_ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://easybill:${POSTGRES_PASSWORD:-easybill-dev-password}@db:5432/easybill
+      FRONTEND_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      SESSION_TTL_DAYS: 7
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/migrations:/app/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && python -m app.seed &&
+      python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app --reload-dir migrations"
+
+  client:
+    build: ./client
+    environment:
+      EASYBILL_API_URL: http://backend:8000
+      EASYBILL_DEV_ORIGINS: localhost,127.0.0.1
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./client:/app
+      - easybill-node-modules:/app/node_modules
+      - easybill-next:/app/.next
+    depends_on:
+      - backend
+
+volumes:
+  easybill-postgres:
+  easybill-node-modules:
+  easybill-next:

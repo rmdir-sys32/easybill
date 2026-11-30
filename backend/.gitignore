@@ -1,0 +1,6 @@
+.env
+.postgres/
+.postgres-init-password
+.venv/
+__pycache__/
+*.py[cod]

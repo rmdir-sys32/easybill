@@ -1,0 +1,65 @@
+import os
+
+from dotenv import load_dotenv
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.database import engine
+from app.models.entities import Product, Shop, User
+from app.security import password_hash
+
+load_dotenv()
+
+DEMO_MERCHANT_PHONE = "+1 202-555-0142"
+DEMO_CUSTOMER_PHONE = "+1 202-555-0143"
+DEMO_MERCHANT_UPI = "easybill-demo@easybill.invalid"
+
+SAMPLE_PRODUCTS = [
+    ("Everyday Milk", "l", 6200),
+    ("Sona Masoori Rice", "kg", 7800),
+    ("Whole Wheat Bread", "piece", 4800),
+]
+
+
+def seed() -> None:
+    if os.getenv("EASYBILL_ENVIRONMENT", "development") != "development":
+        raise RuntimeError("Sample data can only be seeded in development")
+    if engine is None:
+        raise RuntimeError("Set DATABASE_URL in backend/.env before seeding")
+
+    with Session(engine) as db, db.begin():
+        customer = db.scalar(select(User).where(User.email == "customer@easybill.demo"))
+        if customer is None:
+            customer = User(role="customer", name="EasyBill Demo Customer", email="customer@easybill.demo",
+                            phone=DEMO_CUSTOMER_PHONE,
+                            password_hash=password_hash.hash("EasyBill123!"))
+            db.add(customer)
+        elif not customer.phone:
+            customer.phone = DEMO_CUSTOMER_PHONE
+
+        merchant = db.scalar(select(User).where(User.email == "merchant@easybill.demo"))
+        if merchant is None:
+            merchant = User(role="merchant", name="EasyBill Demo Merchant", email="merchant@easybill.demo",
+                            password_hash=password_hash.hash("EasyBill123!"))
+            db.add(merchant)
+            db.flush()
+        if merchant.role != "merchant":
+            raise RuntimeError("The demo merchant email is already used by a customer account")
+        if not merchant.phone:
+            merchant.phone = DEMO_MERCHANT_PHONE
+        shop = db.scalar(select(Shop).where(Shop.owner_id == merchant.id))
+        if shop is None:
+            shop = Shop(owner_id=merchant.id, name="EasyBill Demo Store")
+            db.add(shop)
+            db.flush()
+        if not shop.upi_id:
+            shop.upi_id = DEMO_MERCHANT_UPI
+        for name, unit, price_paise in SAMPLE_PRODUCTS:
+            exists = db.scalar(select(Product.id).where(Product.shop_id == shop.id, Product.name == name))
+            if exists is None:
+                db.add(Product(shop_id=shop.id, name=name, unit=unit, price_paise=price_paise))
+
+
+if __name__ == "__main__":
+    seed()
+    print("Development sample data is ready.")

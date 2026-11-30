@@ -1,0 +1,66 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --font-sans: var(--font-figtree);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-primary: var(--pistachio);
+  --color-primary-foreground: var(--ink);
+  --color-secondary: var(--baby-pink);
+  --color-secondary-foreground: var(--ink);
+  --color-accent: var(--almond);
+  --color-accent-foreground: var(--ink);
+  --color-border: color-mix(in srgb, var(--ink) 10%, transparent);
+  --color-ring: var(--ink);
+}
+
+:root {
+  --pistachio: #dcebc8;
+  --almond: #f5d991;
+  --baby-pink: #f4cedc;
+  --paper: #fffdf8;
+  --ink: #20261e;
+  --ink-soft: #5c6657;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--pistachio);
+  color: var(--ink);
+  font-family: var(--font-figtree), sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--almond);
+  color: var(--ink);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--pistachio);
+  border-radius: 999px;
+  background: var(--ink-soft);
+}
